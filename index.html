@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EcoSense AI | CEMS & OEMS Compliance Monitor</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        :root {
+            --bg-dark: #0f172a;
+            --bg-card: #1e293b;
+            --text-primary: #f8fafc;
+            --text-secondary: #94a3b8;
+            --accent-blue: #3b82f6;
+            --accent-cyan: #06b6d4;
+            --danger: #ef4444;
+            --warning: #f59e0b;
+            --success: #10b981;
+            --sidebar-width: 280px;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', system-ui, sans-serif; }
+        
+        body { background-color: var(--bg-dark); color: var(--text-primary); display: flex; height: 100vh; overflow: hidden; }
+
+        /* Sidebar */
+        aside {
+            width: var(--sidebar-width);
+            background: var(--bg-card);
+            border-right: 1px solid #334155;
+            display: flex;
+            flex-direction: column;
+            padding: 24px;
+            z-index: 10;
+        }
+
+        .brand {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: var(--accent-cyan);
+            margin-bottom: 40px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .nav-item {
+            padding: 12px 16px;
+            margin-bottom: 8px;
+            border-radius: 8px;
+            color: var(--text-secondary);
+            cursor: pointer;
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-size: 0.95rem;
+        }
+
+        .nav-item:hover, .nav-item.active {
+            background: rgba(6, 182, 212, 0.1);
+            color: var(--accent-cyan);
+        }
+
+        /* Main Content */
+        main {
+            flex: 1;
+            padding: 32px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 24px;
+        }
+
+        /* Header */
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+
+        .status-badge {
+            background: rgba(16, 185, 129, 0.2);
+            color: var(--success);
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .pulse {
+            width: 8px;
+            height: 8px;
+            background: var(--success);
+            border-radius: 50%;
+            box-shadow: 0 0 0 rgba(16, 185, 129, 0.7);
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7); }
+            70% { box-shadow: 0 0 0 10px rgba(16, 185, 129, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+        }
+
+        /* Grid Layout */
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            grid-template-rows: auto auto 1fr;
+            gap: 24px;
+        }
+
+        .card {
+            background: var(--bg-card);
+            border-radius: 16px;
+            padding: 24px;
+            border: 1px solid #334155;
+            position: relative;
+            overflow: hidden;
+        }
+
+        /* KPI Cards */
+        .kpi-card { grid-column: span 1; }
+        .kpi-title { font-size: 0.9rem; color: var(--text-secondary); margin-bottom: 8px; }
+        .kpi-value { font-size: 2rem; font-weight: 700; color: white; }
+        .kpi-sub { font-size: 0.8rem; margin-top: 8px; }
+        .trend-up { color: var(--success); }
+        .trend-down { color: var(--danger); }
+
+        /* Main Chart Area */
+        .chart-section {
+            grid-column: span 3;
+            grid-row: span 2;
+            height: 450px;
+        }
+
+        /* AI Prediction Panel */
+        .ai-panel {
+            grid-column: span 1;
+            grid-row: span 2;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .prediction-card {
+            background: rgba(255, 255, 255, 0.03);
+            border-radius: 12px;
+            padding: 16px;
+            border-left: 4px solid var(--accent-blue);
+        }
+
+        .prediction-card.critical { border-left-color: var(--danger); background: rgba(239, 68, 68, 0.1); }
+        .prediction-card.warning { border-left-color: var(--warning); }
+
+        .pred-header { display: flex; justify-content: space-between; font-size: 0.85rem; margin-bottom: 8px; color: var(--text-secondary); }
+        .pred-value { font-weight: 600; font-size: 1.1rem; }
+        .confidence { font-size: 0.75rem; color: var(--accent-cyan); margin-top: 4px; }
+
+        /* Live Table */
+        .table-section {
+            grid-column: span 4;
+            overflow-x: auto;
+        }
+
+        table { width: 100%; border-collapse: collapse; text-align: left; }
+        th { padding: 16px; border-bottom: 2px solid #334155; color: var(--text-secondary); font-size: 0.9rem; }
+        td { padding: 16px; border-bottom: 1px solid #334155; font-size: 0.95rem; }
+        
+        .tag { padding: 4px 12px; border-radius: 20px; font-size: 0.8rem; font-weight: 600; }
+        .tag-cems { background: rgba(59, 130, 246, 0.2); color: #60a5fa; }
+        .tag-oems { background: rgba(168, 85, 247, 0.2); color: #c084fc; }
+
+        .btn {
+            background: var(--accent-blue);
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: 0.2s;
+        }
+        .btn:hover { background: #2563eb; }
+        .btn-danger { background: var(--danger); }
+        .btn-danger:hover { background: #dc2626; }
+
+        /* Animation for alerts */
+        @keyframes flash {
+            0% { background-color: rgba(239, 68, 68, 0.0); }
+            50% { background-color: rgba(239, 68, 68, 0.2); }
+            100% { background-color: rgba(239, 68, 68, 0.0); }
+        }
+        .row-alert { animation: flash 1s infinite; }
+
+    </style>
+</head>
+<body>
+
+<aside>
+    <div class="brand">
+        <i class="fas fa-leaf"></i> EcoSense AI
+    </div>
+    <nav>
+        <div class="nav-item active"><i class="fas fa-chart-line"></i> Live Monitoring</div>
+        <div class="nav-item"><i class="fas fa-industry"></i> Industry Units</div>
+        <div class="nav-item"><i class="fas fa-brain"></i> AI Forecasts</div>
+        <div class="nav-item"><i class="fas fa-exclamation-triangle"></i> Violations</div>
+        <div class="nav-item"><i class="fas fa-file-alt"></i> Compliance Reports</div>
+        <div class="nav-item" style="margin-top: auto;"><i class="fas fa-cog"></i> Settings</div>
+    </nav>
+</aside>
+
+<main>
+    <header>
+        <div>
+            <h1 style="font-size: 1.8rem;">CEMS & OEMS Compliance Dashboard</h1>
+            <p style="color: var(--text-secondary);">Real-time Effluent & Emission Data Analytics</p>
+        </div>
+        <div style="display: flex; gap: 16px; align-items: center;">
+            <div class="status-badge">
+                <div class="pulse"></div> System Active • Data Feed Live
+            </div>
+            <button class="btn btn-danger" onclick="simulateSpike()">Simulate Pollution Event</button>
+        </div>
+    </header>
+
+    <div class="dashboard-grid">
+        <div class="card kpi-card">
+            <div class="kpi-title">Active Monitoring Units</div>
+            <div class="kpi-value">1,248</div>
+            <div class="kpi-sub trend-up"><i class="fas fa-arrow-up"></i> 12 New connected today</div>
+        </div>
+        <div class="card kpi-card">
+            <div class="kpi-title">Avg Compliance Score</div>
+            <div class="kpi-value">94.2%</div>
+            <div class="kpi-sub trend-up"><i class="fas fa-arrow-up"></i> 1.5% vs last week</div>
+        </div>
+        <div class="card kpi-card">
+            <div class="kpi-title">Active Alerts</div>
+            <div class="kpi-value" style="color: var(--danger)" id="alertCount">3</div>
+            <div class="kpi-sub trend-down"><i class="fas fa-exclamation-circle"></i> Requires attention</div>
+        </div>
+        <div class="card kpi-card">
+            <div class="kpi-title">AI Anomalies Detected</div>
+            <div class="kpi-value" style="color: var(--warning)">27</div>
+            <div class="kpi-sub"><i class="fas fa-robot"></i> In last 24 hours</div>
+        </div>
+
+        <div class="card chart-section">
+            <div style="display: flex; justify-content: space-between; margin-bottom: 20px;">
+                <h3>Real-Time Pollutant Levels (SO2 & NOx)</h3>
+                <select style="background: #334155; color: white; border: none; padding: 5px; border-radius: 4px;">
+                    <option>Region: Gandhinagar GIDC</option>
+                    <option>Region: Ankleshwar</option>
+                </select>
+            </div>
+            <canvas id="liveChart"></canvas>
+        </div>
+
+        <div class="card ai-panel">
+            <h3><i class="fas fa-brain" style="color: var(--accent-cyan)"></i> AI Insights</h3>
+            
+            <div class="prediction-card critical">
+                <div class="pred-header">
+                    <span>UNIT: CHEM-402</span>
+                    <span style="color: var(--danger)">CRITICAL</span>
+                </div>
+                <div class="pred-value">Violations Predicted</div>
+                <div class="confidence">Confidence: 98.4% • Time to event: ~45m</div>
+                <p style="font-size: 0.8rem; margin-top: 8px; color: #cbd5e1;">Pattern matches historical SO2 scrubber failure signatures.</p>
+            </div>
+
+            <div class="prediction-card warning">
+                <div class="pred-header">
+                    <span>UNIT: TEXTILE-105</span>
+                    <span style="color: var(--warning)">WARNING</span>
+                </div>
+                <div class="pred-value">pH Instability</div>
+                <div class="confidence">Confidence: 82% • Trend Analysis</div>
+                <p style="font-size: 0.8rem; margin-top: 8px; color: #cbd5e1;">Effluent pH oscillating near regulatory limits (8.5).</p>
+            </div>
+
+            <div class="prediction-card">
+                <div class="pred-header">
+                    <span>Calibration</span>
+                    <span>INFO</span>
+                </div>
+                <div class="pred-value">Sensor Drift Detected</div>
+                <div class="confidence">Unit: OEMS-BOD-22</div>
+            </div>
+        </div>
+
+        <div class="card table-section">
+            <h3>Live Sensor Feed</h3>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Unit ID</th>
+                        <th>Type</th>
+                        <th>Parameter</th>
+                        <th>Current Value</th>
+                        <th>Limit</th>
+                        <th>AI Status</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody id="tableBody">
+                    <tr>
+                        <td><strong>IND-8821</strong></td>
+                        <td><span class="tag tag-cems">CEMS</span></td>
+                        <td>PM 2.5</td>
+                        <td class="value-cell">45 mg/Nm3</td>
+                        <td>60</td>
+                        <td><span style="color: var(--success)">Normal</span></td>
+                        <td><button class="btn" style="padding: 4px 12px; font-size: 0.8rem;">Details</button></td>
+                    </tr>
+                    <tr>
+                        <td><strong>IND-4412</strong></td>
+                        <td><span class="tag tag-oems">OEMS</span></td>
+                        <td>COD</td>
+                        <td class="value-cell">210 mg/L</td>
+                        <td>250</td>
+                        <td><span style="color: var(--success)">Normal</span></td>
+                        <td><button class="btn" style="padding: 4px 12px; font-size: 0.8rem;">Details</button></td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</main>
+
+<script>
+    // --- 1. Chart Configuration (Chart.js) ---
+    const ctx = document.getElementById('liveChart').getContext('2d');
+    
+    // Initial Data
+    const labels = Array.from({length: 20}, (_, i) => i);
+    const dataSO2 = Array.from({length: 20}, () => 40 + Math.random() * 10);
+    const dataNOx = Array.from({length: 20}, () => 30 + Math.random() * 10);
+
+    const liveChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: labels,
+            datasets: [{
+                label: 'SO2 (Sulfur Dioxide)',
+                data: dataSO2,
+                borderColor: '#06b6d4',
+                backgroundColor: 'rgba(6, 182, 212, 0.1)',
+                tension: 0.4,
+                fill: true
+            },
+            {
+                label: 'NOx (Nitrogen Oxides)',
+                data: dataNOx,
+                borderColor: '#3b82f6',
+                borderDash: [5, 5],
+                tension: 0.4,
+                fill: false
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: { labels: { color: '#94a3b8' } }
+            },
+            scales: {
+                y: {
+                    grid: { color: '#334155' },
+                    ticks: { color: '#94a3b8' },
+                    suggestedMax: 100
+                },
+                x: {
+                    display: false // Hide x axis labels for cleaner look
+                }
+            },
+            animation: { duration: 0 } // Disable animation for smooth live updates
+        }
+    });
+
+    // --- 2. Simulation Logic ---
+    
+    function updateChart() {
+        // Remove oldest
+        liveChart.data.datasets[0].data.shift();
+        liveChart.data.datasets[1].data.shift();
+        
+        // Add newest (Random simulation)
+        const newSO2 = liveChart.data.datasets[0].data[liveChart.data.datasets[0].data.length - 1] + (Math.random() - 0.5) * 5;
+        const newNOx = liveChart.data.datasets[1].data[liveChart.data.datasets[1].data.length - 1] + (Math.random() - 0.5) * 5;
+
+        // Clamp values
+        liveChart.data.datasets[0].data.push(Math.max(20, Math.min(newSO2, 90)));
+        liveChart.data.datasets[1].data.push(Math.max(20, Math.min(newNOx, 90)));
+        
+        liveChart.update();
+    }
+
+    // --- 3. Table Simulation ---
+    const units = [
+        {id: 'IND-9923', type: 'CEMS', param: 'SO2', val: 42, limit: 80},
+        {id: 'IND-1102', type: 'OEMS', param: 'pH', val: 7.2, limit: '6-9'},
+        {id: 'IND-3341', type: 'OEMS', param: 'BOD', val: 28, limit: 30},
+        {id: 'IND-5512', type: 'CEMS', param: 'CO', val: 120, limit: 150},
+        {id: 'IND-7712', type: 'CEMS', param: 'PM10', val: 55, limit: 100}
+    ];
+
+    function updateTable() {
+        const tbody = document.getElementById('tableBody');
+        tbody.innerHTML = ''; // Clear current
+
+        units.forEach(u => {
+            // Randomize value slightly
+            if(typeof u.val === 'number') {
+                u.val = u.val + (Math.random() - 0.5) * 2;
+                u.val = Math.round(u.val * 10) / 10;
+            }
+
+            const isViolation = (typeof u.val === 'number' && u.limit !== '6-9' && u.val > u.limit);
+            
+            const row = `
+                <tr class="${isViolation ? 'row-alert' : ''}">
+                    <td><strong>${u.id}</strong></td>
+                    <td><span class="tag tag-${u.type.toLowerCase()}">${u.type}</span></td>
+                    <td>${u.param}</td>
+                    <td style="color: ${isViolation ? '#ef4444' : 'white'}">${u.val}</td>
+                    <td>${u.limit}</td>
+                    <td>${isViolation ? '<span style="color:#ef4444"><i class="fas fa-exclamation-circle"></i> Violation</span>' : '<span style="color:#10b981">Normal</span>'}</td>
+                    <td><button class="btn" style="padding:4px 12px; font-size:0.8rem">Analyze</button></td>
+                </tr>
+            `;
+            tbody.innerHTML += row;
+        });
+    }
+
+    // --- 4. Event Triggers ---
+    
+    // Simulate spike button
+    function simulateSpike() {
+        // Spike the chart
+        const dataset = liveChart.data.datasets[0].data;
+        for(let i=15; i<20; i++) {
+            dataset[i] = 120 + Math.random() * 20; // Massive spike over limit
+        }
+        liveChart.update();
+
+        // Spike the table
+        units[0].val = 95; // Exceed limit of 80
+        updateTable();
+
+        // Update Alert Counter
+        document.getElementById('alertCount').innerText = parseInt(document.getElementById('alertCount').innerText) + 1;
+        
+        alert("⚠️ AI ALERT: Sudden spike in SO2 emissions detected at Unit IND-9923. Automated non-compliance ticket generated.");
+    }
+
+    // Run simulation loop
+    setInterval(() => {
+        updateChart();
+        updateTable();
+    }, 1000);
+
+</script>
+</body>
+</html>
